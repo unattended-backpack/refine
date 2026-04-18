@@ -1,0 +1,25 @@
+[package]
+name = "refine"
+version = "0.1.0"
+edition = "2021"
+authors = ["Tim Clancy <tim-clancy.eth>"]
+license = "LicenseRef-VPL WITH AGPL-3.0-only"
+description = "Opinionated cosmetic formatter layered on top of rustfmt."
+
+[[bin]]
+name = "refine"
+path = "src/main.rs"
+
+[lib]
+name = "refine"
+path = "src/lib.rs"
+
+[dependencies]
+syn = { version = "2", features = ["full", "extra-traits", "visit"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+cargo_metadata = "0.18"
+ignore = "0.4"
+anyhow = "1"
+
+[dev-dependencies]
+pretty_assertions = "1"

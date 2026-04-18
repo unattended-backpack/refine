@@ -1,0 +1,3 @@
+# Fixtures are hand-authored pairs of (badly-formatted input, expected output).
+# refine must not rewrite them or the test harness will break.
+tests/fixtures/

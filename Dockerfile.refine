@@ -1,0 +1,59 @@
+# Retrieve a specified image for building.
+ARG BUILD_IMAGE=unattended/petros:latest
+
+# Retrieve a specified image for final container runtime.
+ARG RUNTIME_IMAGE=debian:trixie-slim@sha256:66b37a5078a77098bfc80175fb5eb881a3196809242fd295b25502854e12cbec
+
+# Build from the base image.
+FROM ${BUILD_IMAGE} AS builder
+
+# Build type: "source" (default) or "prebuilt" (CI)
+ARG BUILD_TYPE=source
+
+# Prepare the build image.
+WORKDIR /build
+COPY Cargo.toml Cargo.lock ./
+COPY src/ src/
+
+# Conditionally build from source or use a pre-built binary.
+COPY out/ /build/out/
+RUN if [ "$BUILD_TYPE" = "prebuilt" ]; then \
+  echo "Using pre-built binary from ./out/refine"; \
+  test -f /build/out/refine || (echo "ERROR: BUILD_TYPE=prebuilt but no binary found in ./out/refine" >&2 && exit 1); \
+  cp /build/out/refine /build/refine-binary; \
+else \
+  echo "Building from source ..."; \
+  cargo build --release --bin refine; \
+  cp /build/target/release/refine /build/refine-binary; \
+fi
+
+# Prepare a runtime container.
+FROM ${RUNTIME_IMAGE}
+
+# OCI image labels for metadata and documentation.
+LABEL org.opencontainers.image.title="Refine"
+LABEL org.opencontainers.image.source=https://github.com/unattended-backpack/refine
+LABEL org.opencontainers.image.description="Refine is our opinionated Rust cosmetic formatter."
+LABEL org.opencontainers.image.vendor="Unattended Backpack, Inc."
+LABEL org.opencontainers.image.licenses="LicenseRef-VPL WITH AGPL-3.0-only"
+
+# Copy binaries from builder.
+COPY --from=builder /build/refine-binary /usr/local/bin/refine
+
+# Install runtime dependencies and fix binary interpreter.
+RUN apt-get update && \
+  apt-get install -y --no-install-recommends \
+    ca-certificates \
+    patchelf && \
+  chmod +x /usr/local/bin/refine && \
+  patchelf --set-interpreter /lib64/ld-linux-x86-64.so.2 /usr/local/bin/refine && \
+  apt-get remove -y patchelf && \
+  apt-get autoremove -y && \
+  rm -rf /var/lib/apt/lists/*
+
+# Prepare specific non-root user for security.
+RUN useradd --system --create-home --shell /bin/bash refine && \
+  chown refine:refine /usr/local/bin/refine
+USER refine
+WORKDIR /home/refine
+ENTRYPOINT ["/usr/local/bin/refine"]
